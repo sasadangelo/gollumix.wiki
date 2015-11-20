@@ -17,3 +17,10 @@ Here the features supported:
 - pic (8159 chip) support;
 - 82077AA CHMOS Floppy Driver support;
 - pit support;
+
+## How it works
+
+TODO
+
+## Download Source Code
+You can [Download Source Code](https://github.com/sasadangelo/gollumix/releases).
