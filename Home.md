@@ -20,7 +20,7 @@ Here the features supported:
 
 ## Documentation
 
-Gollumix has been built step by step starting from a simple "Hello World" message displayed at boot time. You can find the documentation of all the steps [here](http://opencommunity.altervista.org/samples/openjournal/kernelprogramming.html). The documentation is in italian. As soon as possible the documentation will be moved on Github.com and I hope one day to translate it in english.
+Gollumix has been built step by step starting from a simple "Hello World" message displayed at boot time. You can find the documentation of all the steps [here](https://github.com/sasadangelo/gollumix/wiki/Documentation). The documentation is in italian. As soon as possible the documentation will be moved on Github.com and I hope one day to translate it in english.
 
 ## Download Source Code
 You can [Download Source Code](https://github.com/sasadangelo/gollumix/releases).
