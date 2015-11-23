@@ -75,4 +75,6 @@ Il registro GDTR contiene il base address della GDT, per cui sommando il suo con
 
 - **BASE** Questo valore identifica la locazione del segmento entro lo spazio d'indirizzi lineare da 4 Gb. In parole semplici, identifica l'indirizzo assoluto in memoria dove si trova il primo byte del segmento.
 
-- **DPL** Questi 2 bit indicano il livello di privilegio del descrittore e di conseguenza i relativi permessi concessi al codice o ai dati in esso contenuti. Nel nostro caso utilizzeremo solo la modalità 0 (kernel mode) e 3 (user mode). 
+- **DPL** Questi 2 bit indicano il livello di privilegio del descrittore e di conseguenza i relativi permessi concessi al codice o ai dati in esso contenuti. Nel nostro caso utilizzeremo solo la modalità 0 (kernel mode) e 3 (user mode).
+
+[Descrittore](https://cloud.githubusercontent.com/assets/12810456/11340644/22b49426-91ff-11e5-9a68-d40e7d981642.gif).
