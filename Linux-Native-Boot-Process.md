@@ -62,3 +62,7 @@ Ora concentriamo la nostra attenzione su come venga gestita la memoria in modali
 In questa modalità di funzionamento un indirizzo è costituito da una coppia (selettore, offset) detto indirizzo logico. La Fig. 1 riporta il formato di un selettore. E' possibile notare un indice di 13 bit che identifica una entry in una GDT o LDT. C'è poi un Table Indicator (TI) che indica se l'indice fa riferimento a una GDT (TI=0) o LDT (TI=1), (quest'ultima non è presa in considerazione in questo articolo). Infine, ci sono due bits che rappresentano il Requestor Privilege Level (RPL) che in Linux può essere 0 (kernel mode) o 3 (user mode).
 
 ![Selettore](https://cloud.githubusercontent.com/assets/12810456/11340645/22b62444-91ff-11e5-894d-f9dbf81152da.gif)
+
+Il registro GDTR contiene il base address della GDT, per cui sommando il suo contenuto con quello del selettore moltiplicato per 8 (visto che ogni entry occupa 8 bytes) si ottiene una entry nella GDT che contiene un descrittore di segmento il cui formato è riportato in Fig. 3. Questo descrittore contiene il base address di un segmento nell'area di indirizzamento lineare che, sommato all'offset dell'indirizzo logico ci restituisce un indirizzo lineare, come mostra la Fig. 2.
+
+![Global Descriptor Table](https://cloud.githubusercontent.com/assets/12810456/11340647/22b73104-91ff-11e5-9252-343e11ed0f6d.gif)
