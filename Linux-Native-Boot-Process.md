@@ -48,10 +48,10 @@ Tra i registri messi a disposizione dal microprocessore, ci sono quelli di segme
 
 Ci sono poi alcuni registri flags e altri utilizzati nella gestione della memoria tra cui figurano:
 
-    * **GDTR**, Global Descriptor Table Register;
-    * **LDTR**, Local Descriptor Table Register;
-    * **IDTR**, Interrupt Descriptor Table Register;
-    * **TR**, Task Register.
+* **GDTR**, Global Descriptor Table Register;
+* **LDTR**, Local Descriptor Table Register;
+* **IDTR**, Interrupt Descriptor Table Register;
+* **TR**, Task Register.
 
 Esistono poi dei registri di controllo come CR0, CR2 e CR3. CR0 contiene i flags di controllo del sistema, che controllano o indicano le condizioni applicabili al sistema nel suo complesso e non ad un singolo task. Il registro CR2 viene impiegato per gestire gli errori di pagina qualora vengano utilizzate tabelle di pagine per convertire gli indirizzi. Il registro CR3 consente al processore di individuare l'elenco di tabelle di pagine per il task corrente.
 
