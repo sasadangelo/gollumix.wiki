@@ -117,4 +117,16 @@ Pertanto, i primi 17 interrupt sono riservati al codice di sistema operativo.
 - IDT[0F] Non usato
 - IDT[10] Errore di processore
 
-I rimanenti interrupt possono essere definiti dal sistemista o dall'applicativo. 
+I rimanenti interrupt possono essere definiti dal sistemista o dall'applicativo.
+
+## Software di test
+
+Gli esempi riportati in questo articolo sono stati testati su una distribuzione Linux RedHat 8.0 dove è disponibile l'utility make, il compilatore gcc, l'assemblatore as ed il linker ld.
+
+## Boot process step 0: stampa di un messaggio di boot
+
+Questa sezione illustrerà come creare un floppy di boot che permette la stampa del messaggio "Hello World" all'avvio del computer. Quando un computer parte e da BIOS viene configurato il floppy come drive di boot, esso cerca di caricare il primo settore nella locazione 0:0x07C0. E' importante che questo settore al primo byte contenga già una istruzione eseguibile e che l'ultima word sia uguale a 0xAA55 (identificativo di un settore di boot).
+
+Quindi per stampare il messaggio di "Hello World" al boot basta utilizzare il servizio 0x0E dell'interrupt 0x10 che consente la stampa di un carattere (caricato nel registro AL) a video .
+
+In [4] è possibile trovare la specifica di tutte le routines di interrupt del BIOS più comuni. 
