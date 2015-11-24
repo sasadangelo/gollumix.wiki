@@ -123,7 +123,7 @@ I rimanenti interrupt possono essere definiti dal sistemista o dall'applicativo.
 
 Gli esempi riportati in questo articolo sono stati testati su una distribuzione Linux RedHat 8.0 dove è disponibile l'utility make, il compilatore gcc, l'assemblatore as ed il linker ld.
 
-## Boot process step 0: stampa di un messaggio di boot
+### Boot process step 0: stampa di un messaggio di boot
 
 Questa sezione illustrerà come creare un floppy di boot che permette la stampa del messaggio "Hello World" all'avvio del computer. Quando un computer parte e da BIOS viene configurato il floppy come drive di boot, esso cerca di caricare il primo settore nella locazione 0:0x07C0. E' importante che questo settore al primo byte contenga già una istruzione eseguibile e che l'ultima word sia uguale a 0xAA55 (identificativo di un settore di boot).
 
