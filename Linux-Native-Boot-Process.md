@@ -149,3 +149,61 @@ In [4] è possibile trovare la specifica di tutte le routines di interrupt del B
     .org 510
         boot_flag: .word 0xAA55
 ```
+
+ Il programma termina con un loop infinito, questo serve per evitare che la CPU esegua codice invalido. Si noti come i bytes finali 510 e 511 siano, rispettivamente, uguali a 0xAA e 0x55.
+
+Una volta scritto il programma in un file che chiameremo bootsect.S è possibile compilarlo attraverso i seguenti comandi.
+
+as -o bootsect.o bootsect.S
+ld -Ttext 0x0 -s oformat binary -o bootsect bootsect.o
+
+Il primo comando crea un object file partendo dal codice in assembler. Il secondo comando crea l'immagine di boot chiamata **bootsect**. L'opzione -Ttext 0x0 indica che 0x0 è l'indirizzo di partenza per i segmenti code, data e bss. L'opzione -oformat specifica il formato di output prodotto da ld.
+
+A questo punto per creare il dischetto di boot basta eseguire il seguente comando.
+
+dd if=bootsect of=/dev/fd0 bs=512
+
+Spegniamo ora il computer e inseriamo il dischetto nel floppy driver (assicuriamoci che il BIOS sia configurato in modo tale da consentire il boot da dischetto). Durante lo startup della macchina ecco che per magia compare il messaggio "Hello World".
+
+A questo punto per velocizzare il processo di sviluppo abbiamo bisogno di due cose, un sistema più rapido del reboot per testare il nostro codice e un Makefile.
+
+Il primo problema si risolve semplicemente scaricando da sourceforge il tool bochs che è un emulatore Intel open source.
+
+Vediamo, invece, come creare il nostro Makefile.
+
+Chi lavora in ambiente Unix sa che l'utility make viene utilizzata per la build automatizzata di progetti sotware. In pratica se la build di un programma richiede l'inserimento di molti comandi questa utility consente allo sviluppatore di definire semplici comandi con cui gestire lo sviluppo del proprio progetto. Il nostro Makefile dovrà fornire tre semplici comandi.
+
+make -> per una build completa del progetto
+make disk -> per creare l'immagine di boot
+make clean -> rimozione di tutti i file generati in fase di build
+
+Qui di seguito è riportato il Makefile utilizzato nel nostro progetto.
+
+```
+    AS=as
+    LD=ls
+
+    all: bootsect image
+
+    bootsect: bootsect.o
+        $(LD) -Ttext 0x0 -s oformat binary -o $@ $<
+
+    bootsect.o: bootsect.S
+        $(AS) -o $@ $<
+
+    disk: image
+        dd if=image of=/dev/fd0 bs=512
+
+    image: bootsect
+        cat bootsect > image
+
+    clean:
+        rm bootsect
+        rm image
+        rm *.o
+```
+Si provi ora a buildare il nostro software con i comandi di build nel seguente ordine:
+
+_make clean_
+_make_
+_make disk_
