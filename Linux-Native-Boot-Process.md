@@ -133,8 +133,7 @@ In [4] è possibile trovare la specifica di tutte le routines di interrupt del B
 
 `    .code16`
     `.text`
- 
-    `.global _start`
+   `.global _start`
     `_start:`
         `movb x0E,  %ah`
         `movb $'H', %al                     // stampa il carattere 'H'`
