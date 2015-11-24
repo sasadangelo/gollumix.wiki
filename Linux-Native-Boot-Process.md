@@ -204,6 +204,7 @@ Qui di seguito è riportato il Makefile utilizzato nel nostro progetto.
 ```
 Si provi ora a buildare il nostro software con i comandi di build nel seguente ordine:
 
-_make clean_
-_make_
-_make disk_
+_make clean_  
+_make_  
+_make disk_  
+
