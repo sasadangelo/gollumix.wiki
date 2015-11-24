@@ -131,7 +131,8 @@ Quindi per stampare il messaggio di "Hello World" al boot basta utilizzare il se
 
 In [4] è possibile trovare la specifica di tutte le routines di interrupt del BIOS più comuni.
 
-`.code16
+`
+    .code16
     .text
  
     .global _start
