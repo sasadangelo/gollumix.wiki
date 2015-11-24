@@ -89,32 +89,32 @@ Il registro IDTR contiene l'indirizzo della tabella dei vettori di interrupt. In
 
  Analizziamo ora in dettaglio i campi di un Interrupt Descriptor.
 
-- SELECTOR: insieme ad OFFSET fornisce l'indirizzo logico dell'handler di interrupt.
-- OFFSET: insieme ad SELECTOR fornisce l'indirizzo logico dell'handler di interrupt.
-- Bit P: indica la presenza o meno dell'interrupt.
-- DPL: indica il livello di privilegio dell'interrupt.
-- Bit T: indica se si tratta di una trap (T=1) oppure di un interrupt (T=0).
+- **SELECTOR**: insieme ad OFFSET fornisce l'indirizzo logico dell'handler di interrupt.
+- **OFFSET**: insieme ad SELECTOR fornisce l'indirizzo logico dell'handler di interrupt.
+- **Bit P**: indica la presenza o meno dell'interrupt.
+- **DPL**: indica il livello di privilegio dell'interrupt.
+- **Bit T**: indica se si tratta di una trap (T=1) oppure di un interrupt (T=0).
 
 Quando si verifica un errore, la CPU in modo protetto lo comunica al sistema operativo generando una eccezione. Le eccezioni sono delle interruzioni che mandano in esecuzione i relativi interrupt.
 
 Pertanto, i primi 17 interrupt sono riservati al codice di sistema operativo.
 
-IDT[00] Errore di divisione
-IDT[01] Eccezione di debugging
-IDT[02] Non usato
-IDT[03] Breakpoint/Debugging
-IDT[04] Overflow
-IDT[05] Check limits
-IDT[06] Codice operativo non valido (istruzione sconosciuta)
-IDT[07] Coprocessore non disponibile
-IDT[08] Doppio difetto
-IDT[09] Superamento del segmento di coprocessore
-IDT[0A] TSS non valido
-IDT[0B] Segmento non presente
-IDT[0C] Eccezione di stack
-IDT[0D] Protezione generale
-IDT[0E] Difetto di pagina
-IDT[0F] Non usato
-IDT[10] Errore di processore
+- IDT[00] Errore di divisione
+- IDT[01] Eccezione di debugging
+- IDT[02] Non usato
+- IDT[03] Breakpoint/Debugging
+- IDT[04] Overflow
+- IDT[05] Check limits
+- IDT[06] Codice operativo non valido (istruzione sconosciuta)
+- IDT[07] Coprocessore non disponibile
+- IDT[08] Doppio difetto
+- IDT[09] Superamento del segmento di coprocessore
+- IDT[0A] TSS non valido
+- IDT[0B] Segmento non presente
+- IDT[0C] Eccezione di stack
+- IDT[0D] Protezione generale
+- IDT[0E] Difetto di pagina
+- IDT[0F] Non usato
+- IDT[10] Errore di processore
 
 I rimanenti interrupt possono essere definiti dal sistemista o dall'applicativo. 
