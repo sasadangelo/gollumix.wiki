@@ -77,4 +77,4 @@ Il registro GDTR contiene il base address della GDT, per cui sommando il suo con
 
 - **DPL** Questi 2 bit indicano il livello di privilegio del descrittore e di conseguenza i relativi permessi concessi al codice o ai dati in esso contenuti. Nel nostro caso utilizzeremo solo la modalità 0 (kernel mode) e 3 (user mode).
 
-[Descrittore](https://cloud.githubusercontent.com/assets/12810456/11340644/22b49426-91ff-11e5-9a68-d40e7d981642.gif).
+![Descrittore](https://cloud.githubusercontent.com/assets/12810456/11340644/22b49426-91ff-11e5-9a68-d40e7d981642.gif).
