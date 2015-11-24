@@ -148,5 +148,4 @@ In [4] è possibile trovare la specifica di tutte le routines di interrupt del B
         jmp done                           // loop infinito
  
     .org 510
-        boot_flag: .word 0xAA55
-`
+        boot_flag: .word 0xAA55`
