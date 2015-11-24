@@ -77,7 +77,7 @@ Il registro GDTR contiene il base address della GDT, per cui sommando il suo con
 
 - **DPL** Questi 2 bit indicano il livello di privilegio del descrittore e di conseguenza i relativi permessi concessi al codice o ai dati in esso contenuti. Nel nostro caso utilizzeremo solo la modalità 0 (kernel mode) e 3 (user mode).
 
-![Descrittore](https://cloud.githubusercontent.com/assets/12810456/11340644/22b49426-91ff-11e5-9a68-d40e7d981642.gif).
+![Descriptor](https://cloud.githubusercontent.com/assets/12810456/11340644/22b49426-91ff-11e5-9a68-d40e7d981642.gif).
 
  La prima entry della GDT viene generalmente settata con 8 bytes nulli (cioè uguali a 0) al fine di una corretta gestione dei page fault. La seconda e terza entry, in genere, sono riservati al code e data segment del kernel.
 
@@ -85,3 +85,36 @@ Come ultimo aspetto riguardo la modalità protetta, vediamo invece come viene ge
 
 Il registro IDTR contiene l'indirizzo della tabella dei vettori di interrupt. In modalità reale questa tabella è costituita da vettori di 4 bytes per un numero massimo di 256 elementi, collocata all'indirizzo di memoria 0x0. In modalità protetta, ogni task può avere una sua tabella di interrupt. Gli elementi possono essere fino ad un massimo di 256 elementi, ed ognuno di essi è rappresentato da una struttura di 64 bit come riportato in Fig. 4.
 
+![Interrupt Descriptor](https://cloud.githubusercontent.com/assets/12810456/11340643/22b42298-91ff-11e5-93f8-76f766ae2c0e.gif)
+
+ Analizziamo ora in dettaglio i campi di un Interrupt Descriptor.
+
+- SELECTOR: insieme ad OFFSET fornisce l'indirizzo logico dell'handler di interrupt.
+- OFFSET: insieme ad SELECTOR fornisce l'indirizzo logico dell'handler di interrupt.
+- Bit P: indica la presenza o meno dell'interrupt.
+- DPL: indica il livello di privilegio dell'interrupt.
+- Bit T: indica se si tratta di una trap (T=1) oppure di un interrupt (T=0).
+
+Quando si verifica un errore, la CPU in modo protetto lo comunica al sistema operativo generando una eccezione. Le eccezioni sono delle interruzioni che mandano in esecuzione i relativi interrupt.
+
+Pertanto, i primi 17 interrupt sono riservati al codice di sistema operativo.
+
+IDT[00] Errore di divisione
+IDT[01] Eccezione di debugging
+IDT[02] Non usato
+IDT[03] Breakpoint/Debugging
+IDT[04] Overflow
+IDT[05] Check limits
+IDT[06] Codice operativo non valido (istruzione sconosciuta)
+IDT[07] Coprocessore non disponibile
+IDT[08] Doppio difetto
+IDT[09] Superamento del segmento di coprocessore
+IDT[0A] TSS non valido
+IDT[0B] Segmento non presente
+IDT[0C] Eccezione di stack
+IDT[0D] Protezione generale
+IDT[0E] Difetto di pagina
+IDT[0F] Non usato
+IDT[10] Errore di processore
+
+I rimanenti interrupt possono essere definiti dal sistemista o dall'applicativo. 
