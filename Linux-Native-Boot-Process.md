@@ -264,3 +264,171 @@ Il motivo per cui i primi 12 bytes non fanno parte dello stack è che questi nel
 L'unica cosa che per ora ci interessa sapere è che la regione stack parte dall'indirizzo 0x9000:(0x4000-12) e si estende verso l'alto fino all'indirizzo 0x9000:0x0A00 (vedi Fig. 5). 
 
 ![Stack](https://cloud.githubusercontent.com/assets/12810456/11340648/22b7a0bc-91ff-11e5-8119-4b7a3d49d5e4.gif)
+
+Qui di seguito riportiamo il codice per il setting dell'area stack. 
+
+```
+    ....
+
+    go:
+        movw $0x4000-12, %di
+        movw %ax, %ds
+        movw %ax, %ss                   // SS = 0x9000
+        movw %di, %sp                   // SP = 0x4000-12
+
+        <stampa Hello World come l'esempio precedente>
+
+    .org 510
+        boot_flag: .word 0xAA55
+```
+### Boot Process step 3: stop del motore del floppy
+
+In questo step introduciamo una procedura che ci consente di effettuare lo stop del motore del floppy dopo la lettura dei dati da disco. Questo ci consentirà di attivare il kernel in una situazione consistente dal punto di vista del floppy. In questa sezione non entreremo in dettaglio circa l'hardware del floppy, bensì vedremo solo le cose necessrie per i nostri scopi.
+
+Di solito i PC utilizzano il controller disco NEC mPD765. I PC AT possono includere anche il controller 82072A, mentre i PS/2 usano un Intel 82077A. Questo controller gestisce un certo numero di registri tra cui il Digital Output Register (DOR) che è un registro a 8 bits a sola scrittura, disponibile all'indirizzo 0x3F2, che si occupa della gestione dei motori dei vari floppy drives disponibili. 
+
+![Digital Output Register](https://cloud.githubusercontent.com/assets/12810456/11340646/22b71fd4-91ff-11e5-8d52-9e1faa9362bf.gif)
+
+In Fig. 6 è possibile osservare il formato di questo registro.
+
+I bit DR1, DR0 selezionano il floppy driver a cui inviare il comando di stop del motore. La selezione del drive ha senso solo se il motore è attivo. Il bit REST quando è posto a 1 attiva il controller, mentre se vale 0 esegue il reset del controller. Quando si effettua lo start del motore di un floppy drive si può decidere di associare ad esso una linea di DMA con relativo canale IRQ. MOTA, MOTB, MOTC, MOTD controllano lo start/stop per i floppy drive A, B, C e D. Se il bit MOTx è 1, allora il motore del floppy drive x viene avviato, altrimenti viene spento.
+
+Visto che il nostro obiettivo è quello di spegnere il motore di tutti i floppy drive disponibili, allora bisogna scrivere il valore 0 nel registro DOR.
+
+_out[0x3F2] = 0_
+
+Qui di seguito riportiamo il codice della routine chiamata kill_motor.
+
+```
+    kill_motor:
+        movw    $0x3f2, %dx
+        xorb    %al, %al
+        outb    %al, %dx           # out[0x3f2] = 0
+        .word   0x00eb, 0x00eb     # breve delay
+        ret
+```
+questa routine verrà invocata nel nostro main program subito dopo la stampa del messaggio di "Hello World".
+
+### Boot Process step 4: caricamento del codice di setup
+
+Il codice di setup segue sul floppy di boot il bootsector, ed esso occupa 4 settori (2048 bytes) di disco. Quindi i settori 2-5 della traccia 0 contengono tale codice. Quest'ultimo deve essere caricato in memoria nel segmento 0x9000 subito dopo il boot sector, per cui a partire dall'offset 0x0200 (512 appunto). Per effettuare questa copia utilizzeremo il servizio 0x02 dell'interrupt 0x13 che consente di copiare n settori dalla locazione di disco (drive, head, track, sector) in memoria a partire dall'indirizzo puntato dai registri ES:BX. Una volta eseguita questa copia, per eseguirlo verrà effettuato un semplice jump alla locazione iniziale del codice di setup (0x9000:0x0200).
+
+Prima di effettuare la copia è necessario eseguire un reset del controller del floppy attraverso il servizio 0x00 dell'interrupt 0x13, come mostra il codice seguente.
+
+```
+    load_setup:
+        xorb %ah, %ah           # AH = 0 -> service 0x00
+        xorb %dl, %dl           # DL = 0 -> drive 0
+        int $0x13               # reset FDC
+```
+ Dal codice si intuisce che il valore del servizio deve essere inserito nel registro AH, mentre il floppy drive da resettare va posto nel registro DL.
+
+Dopo questa semplice operazione avviene la vera e propria copia.
+
+Il servizio 0x02 dell'interrupt 0x13 consente di copiare n settori di disco in memoria. Le specifiche di questo servizio sono le seguenti.
+
+DH = drive da cui vengono letti i dati (0 nel nostro caso)  
+DL = testina da cui parte la copia (0 nel nostro caso)  
+CH =traccia da cui parte la copia (0 nel nostro caso)  
+CL = settore da cui parte la copia (2 nel nostro caso)  
+ES:BX = indirizzo di memoria destinazione  
+AH = numero servizio (0x02)  
+AL = settori da copiare (4 nel nostro caso)  
+
+La routine di interrupt ritorna un codice nel registro AX che rappresenta il risultato della copia. Questo valore è 0 se la copia è avvenuta con successo, altrimenti conterrà un opportuno codice di errore.
+
+Per semplicità in questo step faremo stampare a video la stringa "Error" se avviene un errore durante la copia, nel prossimo step vedremo come effettuare il dump del codice di errore.
+
+![Memory Map](https://cloud.githubusercontent.com/assets/12810456/11340650/22ccc924-91ff-11e5-91b6-fa2d3315b2b8.gif)
+
+Qui di seguito riportiamo il codice assembler utilizzato per fare il loading del codice di setup. 
+
+```
+        movb    $0x02, %cl
+        movw    $0x0200, %bx
+        movb    $0x02, %ah
+        movb    $4, %al
+        int     $0x13
+        jnc ok_load_setup
+
+        stampa il messaggio Error
+
+        jmp     load_setup          # riprova di nuovo
+
+    ok_load_setup:
+        stampa il messaggio Setup loaded
+        call kill_motor
+    done:
+        jmp done
+```
+La Fig. 7 mostra come appare la memoria dopo quest'ulima operazione di copia.
+
+### Boot Process step 5: routine di debug e stampa del messaggio Loading system
+
+ Dopo aver caricato il codice di setup, stampiamo il messaggio Loading system utilizzando il servizio 0x13 dell'interrupt 0x10. Questo perchè quando verrà passato il controllo al codice di setup, questo inizializzerà alcune componenti di sistema e poi provvederà a caricare il kernel in memoria. Ricordiamo al lettore che nel nostro caso il kernel è una semplice routine C che stampa il messaggio "Hello Kernel".
+
+Il servizio 0x13 consente di stampare a video una intera stringa. Le specifiche di questo servizio sono le seguenti.
+
+CX= numero caratteri della stringa (compreso lo 0 finale)  
+BH=pagina video (0 nel nostro caso)  
+BL=attributi di stampa (7 nel nostro caso)  
+ES:BP=indirizzo stringa  
+DH=riga dove scrivere la stringa  
+DL=colonna dove scrivere la stringa  
+AH= numero servizio (0x03)  
+
+Per avere in DH DL la posizione corrente del cursore, utilizzeremo il servizio 0x03 dell'interrupt 0x10.
+
+Qui riportiamo il nuovo codice da aggiungere al file bootsect.S subito dopo il codice di caricamento dei settori di setup. Ovviamente è ora possibile rimuovere il codice che stampava il messaggio Setup loaded!!.
+
+```
+        movb    $0x03, %ah      # ottieni la posizione del cursore in DH e DL
+        xorb    %bh, %bh        # BH = 0
+        int $0x10
+
+        movw    $17, %cx
+        movw    $0x0007, %bx
+        movw    $msg1, %bp
+        movw    $0x1301, %ax
+        int     $0x10
+        ....
+
+    msg1:   .byte 13 10         # new line
+        .ascii Loading system 
+```
+Aggiungiamo a questo punto al nostro codice due routine che potrebbero tornare utile in fase di debugging: print_all e print_hex. La prima stampa le prime 5 word al top dello stack che dovrebbero contenere: codice errore, AX, BX, CX e DX; Questa routine è utile per verificare il valore dei registri in un dato punto del codice o al termine di una routine di interrupt. La seconda routine stampa la word puntata da SS:BP in formato esadecimale. Evitiamo di riportare in tale sede il codice perchè l'introduzione di queste routine è facoltativa e necessita solo di conoscenze assembler. Il lettore potrà trovare il codice + nei files sorgenti relativi a questo step.
+
+Ora che abbiamo a disposizione queste routine di debugging anzichè stampare il messaggio Error come facevamo nello step 4, se il caricamento del codice di setup falliva, stampiamo il codice di errore in AX. 
+
+```
+        pushw   %ax         # stampa il codice di errore sul video
+        call    print_nl    # stampa unanew line sul video
+        movw    %sp, %bp
+        call    print_hex   # stampa AX sul video
+        popw    %ax
+
+        jmp     load_setup  # riprova di nuovo
+```
+
+### Boot Process step 6: jump al codice di setup
+
+In questo step introduciamo un nuovo file che chiameremo setup.S, esso conterrà il codice di setup del boot loader. Questo codice, come già anticipato sopra, dovrà occupare 4 settori (2048 bytes). Per ora nel file setup.S effettuiamo la stampa di un semplice messaggio "Wow I am in setup", mentre in bootsect.S dobbiamo effettuare un jump al codice di setup.
+
+Questo è il codice di setup.S. 
+
+```
+    .code16
+    .text
+
+    .global _start
+
+    _start:
+        stampa il messaggio Wow I am in setup
+
+    done:                 # loop infinito
+        jmp done
+
+    .org 2048             # size 4 settori
+```
+
+
