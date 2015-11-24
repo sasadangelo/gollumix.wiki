@@ -129,4 +129,21 @@ Questa sezione illustrerà come creare un floppy di boot che permette la stampa 
 
 Quindi per stampare il messaggio di "Hello World" al boot basta utilizzare il servizio 0x0E dell'interrupt 0x10 che consente la stampa di un carattere (caricato nel registro AL) a video .
 
-In [4] è possibile trovare la specifica di tutte le routines di interrupt del BIOS più comuni. 
+In [4] è possibile trovare la specifica di tutte le routines di interrupt del BIOS più comuni.
+
+`.code16
+    .text
+ 
+    .global _start
+    _start:
+        movb $0x0E,  %ah
+        movb $'H', %al                     // stampa il carattere 'H'
+        int 0x10
+        movb $'e', %al                     // stampa il carattere 'e'
+        int 0x10
+        ......                             // stampa altri caratteri
+    done:
+        jmp done                           // loop infinito
+ 
+    .org 510
+        boot_flag: .word 0xAA55`
