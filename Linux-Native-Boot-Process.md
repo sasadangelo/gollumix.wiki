@@ -208,3 +208,59 @@ _make clean_
 _make_  
 _make disk_  
 
+### Boot Process step 1: copia del boot sector in 0x9000:0
+
+Il primo passo del processo di boot è quello di spostare il boot sector dalla locazione 0x07C0:0 a 0x9000:0. Questo per evitare che, quando si caricherà il kernel nello step 7, questi vada a sovrascrivere il codice correntemente in esecuzione.
+
+I registri DS:SI punteranno alla cella iniziale dei dati sorgenti, cioè all'indirizzo 0:0x07C0. I registri ES:DI punteranno, invece, all'indirizzo iniziale del blocco destinazione che, nel nostro caso, sarà 0x9000:0. Per fare la copia si utilizzeranno le istruzioni assembler:
+
+_CLD_  
+_REP_  
+_MOVSW_  
+
+con CLD si stabilisce che ad ogni word copiata il registro DI venga incrementato. REP indica che l'istruzione successiva deve essere ripetuta per un numero di volte pari al contenuto del registro CX (che nel nostro caso conterrà 256 word= 512 bytes). MOVSW muove una word da DS:SI a ES:DI.
+
+Dopo questa operazione si fa un jump alla locazione 0x9000:go che conterrà l'istruzione successiva da eseguire nel boot sector.
+
+Qui di seguito riportiamo il codice che effettua la copia sopra citata. Per testare che la copia sia avvenuta con successo e che il jump non abbia generato problemi, stampiamo in questa nuova regione il messaggio "Hello World". 
+
+```
+    BOOTSEG=0x07C0
+    INITSEG=0x9000
+
+    .code16
+    .text
+    .global _start:
+
+    _start:
+        movw $BOOTSEG, %ax
+        movw %ax, %ds                      # DS = 0x07C0
+        movw $INITSEG, %ax
+        movw %ax, %es                      # ES = 0x9000
+        movw $256, %cx                     # CX = 256
+        subw %si, %si                      # SI = 0
+        subw %di, %di                      # DI = 0
+        cld
+        rep
+        movsw                              # copia boot sector
+        ljmp $INITSEG, $go                 # jump a 0x9000:go
+
+    go:
+        <stampa Hello World come l'esempio precedente>
+
+    .org 510
+        boot_flag: .word 0xAA55
+```
+Compiliamo il nostro programma e creiamo il disco di boot con i comandi make illustrati nello step precedente.
+
+### Boot Process step 2: definizione dello spazio per lo stack
+
+Negli steps che seguiranno, si effettueranno chiamate a procedure, per cui è importante definire uno spazio per lo stack settando opportunamente i registri SS e SP.
+
+Abbiamo visto che il boot sector occupa uno spazio compreso tra 0x9000:0 e 0x9000:0x01FF. A partire dall'indirizzo 0x9000:0x0200 nei prossimi steps caricheremo 4 settori (2048 bytes) che conterrano del codice di setup. Per cui la regione di memoria compresa tra 0x9000:0x0200 e 0x9000:0x09FF sarà riservato al codice di setup. Dopo questa regione definiamo la regione dello stack che si estenderà fino a 0x9000:(0x4000-12).
+
+Il motivo per cui i primi 12 bytes non fanno parte dello stack è che questi nel vero codice di boot di Linux servono a contenere la Disk Parameter Table utilizzata per ottimizzare la lettura dei settori.
+
+L'unica cosa che per ora ci interessa sapere è che la regione stack parte dall'indirizzo 0x9000:(0x4000-12) e si estende verso l'alto fino all'indirizzo 0x9000:0x0A00 (vedi Fig. 5). 
+
+![Stack](https://cloud.githubusercontent.com/assets/12810456/11340648/22b7a0bc-91ff-11e5-8119-4b7a3d49d5e4.gif)
