@@ -668,6 +668,8 @@ Per questo messaggio di setup usiamo il classico servizio 0x0E dell'interrupt 0x
         .byte 0x0
 ```
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.10) il codice dello step 9.
+
 ### Boot Process step 10: setting up global e interrupt descriptor tables
 
 La prima cosa da fare in questo step è quello di caricare in IDTR e GTDR i base address e le size delle tabelle IDT e GDT.
@@ -732,6 +734,8 @@ Differisce dal precedente per il fatto che l'accesso è di tipo read/write.
 
 Si noti come entrambi le aree hanno base 0x0 e size pari a 4Gb. Questo ci semplificherà le cose, perchè tutti gli indirizzi a 32 bit che utilizzeremo, saranno indirizzi assoluti.
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.11) il codice dello step 10.
+
 ### Boot Process step 11: abilita linea A20
 
 In origine il processore 8088 aveva 20 linee di indirizzamento, con cui poteva gestire uno space address di 1 Mb. Se un programma cercava di far riferimento ad un indirizzo maggiore di 1 Mb un wrap around veniva applicato. Con l'introduzione dei processori 286 le linee di indirizzamento furono portate a 24 dando così la possibilità di indirizzare fino a 16 Mb. Per mantenere la compatibilità verso i vecchi processori di default questi operavano con 20 linee di indirizzamento e la nuova modalità doveva opportunamente essere abilitata via software. Questa nuova funzionalità era ed è tuttora pilotabile attraverso il controller 8042 della testiera.
@@ -774,6 +778,8 @@ A questo punto si può abilitare la linea A20 ricordandoci di assicurare che pri
 
 Con il primo comando specifichiamo che effettueremo una scrittura sulla porta di output del controller. Con il secondo comando, invece, abiliteremo la linea A20 impostando a 1 il bit 1 dell'output port.
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.12) il codice dello step 11.
+
 ### Boot Process step 12: reset coprocessore
 
 Il reset del coprocessore si effettua semplicemente scrivendo 0 sulle porte di I/O 0xF0 e 0xF1 come riporta il codice seguente.
@@ -786,6 +792,8 @@ Il reset del coprocessore si effettua semplicemente scrivendo 0 sulle porte di I
         outb    %al, $0xf1      # out[0xF1] = 0
         call    delay
 ```
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.13) il codice dello step 12.
 
 ### Boot Process step 13: PIC programming
 
@@ -964,6 +972,8 @@ Infine con il comando OCW1 mascheriamo tutti gli interrupts sul controller slave
         outb    %al, $0x21
 ```
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.14) il codice dello step 13.
+
 ### Boot Process step 14: switch alla modalità protetta
 
 A questo punto siamo pronti per passare alla modalità protetta. Per fare ciò basta settare a 1 il bit 0 (PE) della Machine Status Word (MSW) che è parte del registro CR0.
@@ -975,6 +985,8 @@ Qui di seguito riportiamo il codice utilizzato per effettuare lo swicth alla mod
         lmsw    %ax
         call    delay
 ```
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.15) il codice dello step 14.
 
 ### Boot Process step 15: jump al codice kernel
 
@@ -1058,6 +1070,8 @@ L'indirizzo logico del kernel è (0x08, 0x1000), dove 0x08 è il selettore e 0x1
 
 L'istruzione di jump deve essere una istruzione a 32 bit, mentre il file setup.S è compilato come codice a 16 bit. Per fare in modo che una istruzione 32 bit possa essere eseguita durante l'esecuzione di codice a 16 bit, si utilizza una particolare funzionalità dei processori i386 nel quale si fa precedere al codice operativo dell'istruzione da eseguire (0xEA per il ljmp) il codice 0x66. 
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.16) il codice dello step 15.
+
 ### Boot process step 16: build immagine del kernel
 
 Questo step serve ad introdurre una piccola utility per la build dell'immagine del kernel presente fin dalla release 0.01 di Linux. Questa utility si chiama build ed è un semplice programma C che fa quello che fino ad ora abbiamo fatto con il comando cat nel Makefile. Questo piccolo programma semplicemente prende in input il bootsector, il file di setup e il codice di sistema e spara su stdout l'immagine del kernel. Quindi volendo creare con questa utility un file immagine basta scrivere l'istruzione riportata si seguito.
@@ -1080,6 +1094,8 @@ che si basa sull'output di un comando shell.
 Questa utility si preoccuperà anche di aggiungere il padding al codice di setup (cioè quello che noi facevamo con l'istruzione finale .org 2048 in setup.S, che ora andrà rimossa).
 
 Vista la semplicità di quest'utility evitiamo di riportare il codice sorgente, rimandando il lettore direttamente al codice allegato all'articolo. 
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.17) il codice dello step 16.
 
 **Conclusioni**
 
