@@ -150,7 +150,7 @@ In [4] è possibile trovare la specifica di tutte le routines di interrupt del B
         boot_flag: .word 0xAA55
 ```
 
- Il programma termina con un loop infinito, questo serve per evitare che la CPU esegua codice invalido. Si noti come i bytes finali 510 e 511 siano, rispettivamente, uguali a 0xAA e 0x55.
+Il programma termina con un loop infinito, questo serve per evitare che la CPU esegua codice invalido. Si noti come i bytes finali 510 e 511 siano, rispettivamente, uguali a 0xAA e 0x55.
 
 Una volta scritto il programma in un file che chiameremo bootsect.S è possibile compilarlo attraverso i seguenti comandi.
 
@@ -208,6 +208,8 @@ _make clean_
 _make_  
 _make disk_  
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.1) il codice dello step 0.
+
 ### Boot Process step 1: copia del boot sector in 0x9000:0
 
 Il primo passo del processo di boot è quello di spostare il boot sector dalla locazione 0x07C0:0 a 0x9000:0. Questo per evitare che, quando si caricherà il kernel nello step 7, questi vada a sovrascrivere il codice correntemente in esecuzione.
@@ -253,6 +255,8 @@ Qui di seguito riportiamo il codice che effettua la copia sopra citata. Per test
 ```
 Compiliamo il nostro programma e creiamo il disco di boot con i comandi make illustrati nello step precedente.
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.2) il codice dello step 1.
+
 ### Boot Process step 2: definizione dello spazio per lo stack
 
 Negli steps che seguiranno, si effettueranno chiamate a procedure, per cui è importante definire uno spazio per lo stack settando opportunamente i registri SS e SP.
@@ -281,6 +285,9 @@ Qui di seguito riportiamo il codice per il setting dell'area stack.
     .org 510
         boot_flag: .word 0xAA55
 ```
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.3) il codice dello step 2.
+
 ### Boot Process step 3: stop del motore del floppy
 
 In questo step introduciamo una procedura che ci consente di effettuare lo stop del motore del floppy dopo la lettura dei dati da disco. Questo ci consentirà di attivare il kernel in una situazione consistente dal punto di vista del floppy. In questa sezione non entreremo in dettaglio circa l'hardware del floppy, bensì vedremo solo le cose necessrie per i nostri scopi.
@@ -308,6 +315,8 @@ Qui di seguito riportiamo il codice della routine chiamata kill_motor.
         ret
 ```
 questa routine verrà invocata nel nostro main program subito dopo la stampa del messaggio di "Hello World".
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.4) il codice dello step 3.
 
 ### Boot Process step 4: caricamento del codice di setup
 
@@ -363,6 +372,8 @@ Qui di seguito riportiamo il codice assembler utilizzato per fare il loading del
 ```
 La Fig. 7 mostra come appare la memoria dopo quest'ulima operazione di copia.
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.5) il codice dello step 4.
+
 ### Boot Process step 5: routine di debug e stampa del messaggio Loading system
 
  Dopo aver caricato il codice di setup, stampiamo il messaggio Loading system utilizzando il servizio 0x13 dell'interrupt 0x10. Questo perchè quando verrà passato il controllo al codice di setup, questo inizializzerà alcune componenti di sistema e poi provvederà a caricare il kernel in memoria. Ricordiamo al lettore che nel nostro caso il kernel è una semplice routine C che stampa il messaggio "Hello Kernel".
@@ -409,6 +420,8 @@ Ora che abbiamo a disposizione queste routine di debugging anzichè stampare il 
 
         jmp     load_setup  # riprova di nuovo
 ```
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.6) il codice dello step 5.
 
 ### Boot Process step 6: jump al codice di setup
 
@@ -462,6 +475,8 @@ Buildiamo il nostro nuovo codice, e avviamo il nostro dischetto di boot. Dovrebb
 
 Loading system
 Wow I am in setup 
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.7) il codice dello step 6.
 
 ### Boot Process step 7: caricamento del kernel in memoria
 
@@ -577,6 +592,8 @@ Nel processo di build comparirà un messaggio di warning come il seguente:
 
 per ora il lettore non si deve preoccupare di questo messaggio, negli step successivi, quando completeremo l'implementazione del kernel, questo messaggio non apparirà più. 
 
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.8) il codice dello step 7.
+
 ### Boot Process step 8: spostiamo il kernel all'indirizzo 0x0100:0
 
 A questo punto del processo di boot il kernel viene copiato dall'indirizzo 0x1000:0 a 0x0100:0. A questo punto vi chiederete: ma perchè il kernel non è stato copiato direttamente lì? La risposta è semplice, se avessimo copiato il kernel direttamente all'indirizzo 0x0100:0 avremmo coperto tutte l'area BIOS e, quindi, anche le routine di interrupt, tra cui la 0x13, cosa che non ci avrebbe consentito più la lettura da disco.
@@ -611,6 +628,8 @@ A questo punto inizia la vera e propria fase di copia, dove DS:SI punta all'area
 ```
 
 Si osservi che questo codice copia il kernel fino a coprire l'area da 0x1000 a 0x90000 per un totale di 572 Kb che rappresenta anche la size max del nostro kernel. 
+
+Scarica [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.9) il codice dello step 8.
 
 ### Boot Process step 9: stampiamo un semplice messaggio di setup
 
