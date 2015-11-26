@@ -173,9 +173,9 @@ Vediamo, invece, come creare il nostro Makefile.
 
 Chi lavora in ambiente Unix sa che l'utility make viene utilizzata per la build automatizzata di progetti sotware. In pratica se la build di un programma richiede l'inserimento di molti comandi questa utility consente allo sviluppatore di definire semplici comandi con cui gestire lo sviluppo del proprio progetto. Il nostro Makefile dovrà fornire tre semplici comandi.
 
-make -> per una build completa del progetto
-make disk -> per creare l'immagine di boot
-make clean -> rimozione di tutti i file generati in fase di build
+make -> per una build completa del progetto  
+make disk -> per creare l'immagine di boot  
+make clean -> rimozione di tutti i file generati in fase di build  
 
 Qui di seguito è riportato il Makefile utilizzato nel nostro progetto.
 
