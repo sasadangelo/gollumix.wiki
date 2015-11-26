@@ -471,10 +471,10 @@ E' importante ricordare, inoltre, che la lettura delle tracce avviene in questo 
 
 Per il drive 0, vengono lette prima le tracce 0 per entrambe le testine, poi la traccia 1 per entrambe le testine e così via, questo ovviamente serve a ridurre al minimo il movimento delle parti meccaniche. Per i floppy 1.44Mb abbiamo 2 traccie per testina, per cui la lettura delle tracce avviene nel seguente ordine:
 
-_drive=0, testina=0, traccia=0  
-drive=0, testina=1, traccia=0  
-drive=0, testina=0, traccia=1  
-drive=0, testina=1, traccia=1  
-drive=0, testina=0, traccia=2  
-drive=0, testina=1, traccia=2  
-...... _
+_drive=0, testina=0, traccia=0  _
+_drive=0, testina=1, traccia=0  _
+_drive=0, testina=0, traccia=1  _
+_drive=0, testina=1, traccia=1  _
+_drive=0, testina=0, traccia=2  _
+_drive=0, testina=1, traccia=2  _
+_......_
