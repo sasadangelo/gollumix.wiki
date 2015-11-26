@@ -4,7 +4,7 @@
 
 Questo articolo introduce il boot process di Linux e cerca di illustrare al lettore, step by step, cosa realmente accade durante questa fase. L'articolo inizia mostrando come si crea un floppy di boot capace di stampare la stringa "Hello World" e, partendo da questo semplice esempio, ad ogni step aggiunge sempre nuove funzionalità, fino a completare il processo.
 
-Clicca [qui](http://opencommunity.altervista.org/samples/openjournal/boot.html) per leggere l'articolo.
+Clicca [qui](https://github.com/sasadangelo/gollumix/wiki/Linux-Native-Boot-Process) per leggere l'articolo.
 
 ## Keyboard Driver
 
