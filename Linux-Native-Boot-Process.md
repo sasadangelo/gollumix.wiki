@@ -653,4 +653,158 @@ Per questo messaggio di setup usiamo il classico servizio 0x0E dell'interrupt 0x
 
 La prima cosa da fare in questo step è quello di caricare in IDTR e GTDR i base address e le size delle tabelle IDT e GDT.
 
-Il seguente codice mostra come ciò viene fatto nel nostro codice. 
+Il seguente codice mostra come ciò viene fatto nel nostro codice.
+
+```
+        lidt idt_48             # base == 0, limit == 0
+        lgdt gdt_48             # limit == 2048 -> 256 entries
+        ....
+
+    idt_48:
+        .word   0               # idt limit = 0
+        .word   0, 0            # idt base = 0L
+
+    gdt_48:
+        .word   0x8000          # gdt limit=2048, 256 GDT entries
+        .long   gdt + SETUPSEG*0x10
+```
+
+Si osservi come la GDT sia stata definita con 256 entries e con base address pari all'indirizzo corrispondente alla label gdt del codice di setup (infatti SETUPSEG*0x10 è l'indirizzo assoluto dove inizia il codice di setup e gdt è la label da dove parte la definizione della tabella).
+
+```
+    gdt:
+        .word   0, 0, 0, 0          # dummy
+        .word   0xFFFF              # 4Gb - (0x100000*0x1000 = 4Gb)
+        .word   0                   # base address = 0
+        .word   0x9A00              # code read/exec
+        .word   0x00CF              # granularity = 4096, 386
+                                    #  (+5th nibble of limit)
+        .word   0xFFFF              # 4Gb - (0x100000*0x1000 = 4Gb)
+        .word   0                   # base address = 0
+        .word   0x9200              # data read/write
+        .word   0x00CF              # granularity = 4096, 386
+                                    #  (+5th nibble of limit)
+```
+
+Cerchiamo di capire ora cosa significano questi valori. Dalla label gdt inizia la GDT che come abbiamo visto, contiene 256 entries. La prima entry generalmente è usata nella gestione dei page fault, per cui contiene, in genere, valori dummy. Da qui si spiega perchè le prime 4 word (primo descriptor) della GDT sono uguali a 0. Il secondo e terzo descriptor, in genere, descrivono il code e data segment del kernel.
+
+Il kernel code segment è definito attraverso il seguente descriptor. 
+
+```
+        .word   0xFFFF              # size segment = 4Gb
+        .word   0                   # base address = 0
+        .word   0x9A00              # code read/exec
+        .word   0x00CF              # granularity = 4096, 386
+```
+
+Il quale dice che il code segment ha come base address 0x0, size 4Gb e accesso in read/exec.
+
+Il kernel data segment, invece, è definito attraverso quest'altro descriptor.
+
+```
+        .word   0xFFFF              # 4Gb - (0x100000*0x1000 = 4Gb)
+        .word   0                   # base address = 0
+        .word   0x9200              # data read/write
+        .word   0x00CF              # granularity = 4096, 386
+                                    #  (+5th nibble of limit)
+```
+
+Differisce dal precedente per il fatto che l'accesso è di tipo read/write.
+
+Si noti come entrambi le aree hanno base 0x0 e size pari a 4Gb. Questo ci semplificherà le cose, perchè tutti gli indirizzi a 32 bit che utilizzeremo, saranno indirizzi assoluti.
+
+### Boot Process step 11: abilita linea A20
+
+In origine il processore 8088 aveva 20 linee di indirizzamento, con cui poteva gestire uno space address di 1 Mb. Se un programma cercava di far riferimento ad un indirizzo maggiore di 1 Mb un wrap around veniva applicato. Con l'introduzione dei processori 286 le linee di indirizzamento furono portate a 24 dando così la possibilità di indirizzare fino a 16 Mb. Per mantenere la compatibilità verso i vecchi processori di default questi operavano con 20 linee di indirizzamento e la nuova modalità doveva opportunamente essere abilitata via software. Questa nuova funzionalità era ed è tuttora pilotabile attraverso il controller 8042 della testiera.
+
+Nell'abilitare la linea A20 è importante che la coda della tastiera non contenga dati da elaborare, a tale scopo viene utilizzata la routine empty_8042 che ritorna non appena tale coda è vuota. 
+Le restanti entries della GDT sono lasciati ai processi utenti, per cui non verranno al momento definiti.
+
+```
+    empty_8042:
+        call    delay                   # piccolo delay
+        inb $0x64, %al                  # %al = in[0x64]
+        testb   $0x1, %al
+        jz  no_output                   # if (bit %al[0] == 0) jump no_output
+        call    delay                   # piccolo delay
+        inb $0x60, %al                  # %al = in[0x60]
+        jmp empty_8042                  # jump a empty_8042
+
+    no_output:
+        testb   $2, %al                 # if (bit %al[1] == 1) jump a
+                                        # empty_8042
+        jnz empty_8042
+        ret
+        ....
+```
+
+Si osservi come questo codice controlla che i 2 bits del registro di stato siano 0. Nel caso in cui il bit 0 non sia nullo (quindi ci sono dati in coda), questi vengono rimossi leggendo dalla porta 0x60 gli scan codes o i keybord data.
+
+A questo punto si può abilitare la linea A20 ricordandoci di assicurare che prima di ogni write command la 8042 queue sia vuota. 
+
+```
+        call empty_8042
+        out[ 0x64 ] = 0xD1      # command: write to the output port
+        call empty_8042
+        out[ 0x60 ] =  0xDF     # bit 1 is set -> A20 enabled
+        call empty_8042
+    delay:
+        .word   0x00eb
+        ret
+```
+
+Con il primo comando specifichiamo che effettueremo una scrittura sulla porta di output del controller. Con il secondo comando, invece, abiliteremo la linea A20 impostando a 1 il bit 1 dell'output port.
+
+### Boot Process step 12: reset coprocessore
+
+Il reset del coprocessore si effettua semplicemente scrivendo 0 sulle porte di I/O 0xF0 e 0xF1 come riporta il codice seguente.
+
+```
+        # Reset coprocessor
+        xorw    %ax, %ax
+        outb    %al, $0xf0      # out[0xF0] = 0
+        call    delay
+        outb    %al, $0xf1      # out[0xF1] = 0
+        call    delay
+```
+
+### Boot Process step 13: PIC programming
+
+ Il compito del controller PIC 8259 è quello di notificare la CPU di eventi provenienti da dispositivi hardware attraverso delle linee chiamate IRQs. Quando un evento viene notificato al PIC, questi provvederà poi ad avvertire la CPU che attiverà l'opportuna routine di handling. Se durante il processamento di un evento arriva un altro evento, questi viene messo in coda. Nel caso di arrivo di due eventi contemporanei, essi vengono gestiti in base ad una priorità ben precisa. In un PC con processore i386 o superiore, troviamo due controller PIC 8259 collegati in cascata, ognuno che gestisce 8 linee IRQ (IRQ0-IRQ7), chiamati master e slave. Per comodità chiameremo IRQ0-IRQ7 le linee IRQ del controller master e IRQ8-IRQ15 quelle dello slave. La Fig. 8 mostra il collegamento tra i due controller PIC che avviene attraverso le linee IRQ2 e IRQ12.
+
+La seguente tabella illustra i dispositivi che generalmente sono collegati ai due controller.
+
+**PIC 8259 Master**
+
+_IRQ0 System Timer_  
+_IRQ1 Keyboard_  
+_IRQ2 Collegamento al controller slave_  
+_IRQ3 COM2/COM4_  
+_IRQ4 COM1/COM3_  
+_IRQ5 LPT2_  
+_IRQ6 FDC_  
+_IRQ7 LPT1_  
+
+**PIC 8259 Slave**
+
+_IRQ8 Real Time Clock Chip_  
+_IRQ9 Networking adapter_  
+_IRQ10 Non usato_  
+_IRQ11 Non usato_  
+_IRQ12 Collegamento al controller master_  
+_IRQ13 Floating Processor Unit_  
+_IRQ14 HDC_  
+_IRQ15 Non usato_  
+
+Chi ha configurato almeno una volta una scheda audio sa che spesso questa viene associata all' IRQ 5, questo perchè generalmente ad un PC non si collega una seconda stampante, per cui questa associazione non crea alcun conflitto. E' fondamentale, tuttavia, che due dispositivi hardware realmente collegati al PC non utilizzino la stessa linea IRQ, altrimenti si genera un conflitto che provocherà malfunzionamenti nel nostro sistema.
+
+La comunicazione tra la CPU ed i due controller avviene attraverso 4 porte I/O (2 per ogni PIC).
+
+![PIC Master & Slave](https://cloud.githubusercontent.com/assets/12810456/11340649/22ca7ad4-91ff-11e5-91dd-20188fdda1b5.gif)
+
+Le porte sono la 0x20 e 0x21 per il controller master, e la 0xA0 e 0xA1 per il controller slave. Il PIC accetta due tipi di comandi:
+
+* Initialization Command Words (ICW);
+* Operation Command Words (OCW).
+
+I comandi sono 7 e vengono spediti uno in coda all'altro seguendo l'ordine numerico. 
