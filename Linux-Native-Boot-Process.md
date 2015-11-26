@@ -961,4 +961,123 @@ Qui di seguito riportiamo il codice utilizzato per effettuare lo swicth alla mod
 
 Come prima cosa in questo step, scriviamo il codice del kernel con il suo header, per poi ritornare al codice di setup (setup.S) ed effettuare il jump ad esso.
 
-Come già detto all'inizio di questo articolo, il nostro kernel stampa il messaggio "Hello Kernel". Sappiamo che i servizi BIOS non sono più disponibili, per cui per scrivere il messaggio dovremo scrivere direttamente nell'area di memoria su cui è mappato il video. Questa area di memoria inizia all'indirizzo lineare 0xB8000. Il codice seguente nel file main.c stamperà il suddetto messaggio in rosso. 
+Come già detto all'inizio di questo articolo, il nostro kernel stampa il messaggio "Hello Kernel". Sappiamo che i servizi BIOS non sono più disponibili, per cui per scrivere il messaggio dovremo scrivere direttamente nell'area di memoria su cui è mappato il video. Questa area di memoria inizia all'indirizzo lineare 0xB8000. Il codice seguente nel file main.c stamperà il suddetto messaggio in rosso.
+
+```
+        void start_kernel(void) {
+            unsigned char *vid_mem=(unsigned char *)(0xb8000);
+            *vid_mem++ = 'H';
+            *vid_mem++ = 0x06;
+            *vid_mem++ = 'e';
+            *vid_mem++ = 0x06;
+            *vid_mem++ = 'l';
+            *vid_mem++ = 0x06;
+            *vid_mem++ = 'l';
+            *vid_mem++ = 0x06;
+            *vid_mem++ = 'o';
+            *vid_mem++ = 0x06;
+            ....
+            while(1);
+        }
+```
+
+A questo punto definiamo un nuovo file head.S che conterrà l'header per il codice kernel. Fondamentalmente questo file contiene del codice di inizializzazione che verrà eseguito prima che il controllo possa passare al kernel. Questo codice carica nei registri DS, ES, SS, FS e GS l'entry della GDT (0x10) che contiene il descrittore del segmento dati.
+
+Riportiamo qui di seguito il codice di questo file.
+
+```
+        .text
+        .globl stext
+        .align 4,0x90
+
+    stext:
+
+    startup_32:
+        cld
+        movl    $0x10,%eax      # DS = ES = FS = SS = GS = entry 
+                                # 0x10
+        movw     %ax,%ds        # in GDT contiene il riferiemnto 
+                                # al data segment
+        movw     %ax,%es
+        movw     %ax,%fs  
+        movw     %ax,%ss 
+        movw     %ax,%gs
+        call    start_kernel    # call the kernel
+
+    done:
+        jmp done
+```
+
+Si noti la chiamata alla routine principale del kernel.
+
+Con l'introduzione di questo file è necessario anche la modifica del Makefile. La modifica deve essere tale che da head.S venga generato un object file head.o da linkare insieme a main.o per formare l'immagine del kernel. 
+
+```
+    kernel: head.o main.o
+        $(LD) -e stext -Ttext 0x1000 -s --oformat binary head.o \
+            main.o -o $@
+
+    head.o: head.s
+        $(AS) -o $@ $<
+
+    head.s: head.S
+        $(CPP) -traditional $< -o $@
+```
+
+Si osservi come nel comando utilizzato per la creazione dell'immagine del kernel, specifichiamo esplicitamente il suo offset 0x1000 che coincide con la label stext (definita nel file head.S).
+
+A questo punto come ultimo passo, dobbiamo aggiungere in setup.S il codice per effettuare il jump alla prima istruzione del kernel. 
+
+```
+        .byte 0x66, 0xea         # ljmp (0x08, 0x1000)
+    code32:
+        .long 0x1000
+        .word 0x08
+```
+
+L'indirizzo logico del kernel è (0x08, 0x1000), dove 0x08 è il selettore e 0x1000 è l'offset. Il valore del selettore ci dice che bisogna prendere l'entry della GDT che parte dal byte 0x08 (cioè la seconda entry, visto che ogni entry è 8 bytes). Questa entry conterrà il descrittore del segmento codice del kernel, il cui base address è 0x0. Quindi sommando quest'ultimo valore con l'offset, avremo che il kernel avrà un indirizzo lineare pari a 0x1000.
+
+L'istruzione di jump deve essere una istruzione a 32 bit, mentre il file setup.S è compilato come codice a 16 bit. Per fare in modo che una istruzione 32 bit possa essere eseguita durante l'esecuzione di codice a 16 bit, si utilizza una particolare funzionalità dei processori i386 nel quale si fa precedere al codice operativo dell'istruzione da eseguire (0xEA per il ljmp) il codice 0x66. 
+
+### Boot process step 16: build immagine del kernel
+
+Questo step serve ad introdurre una piccola utility per la build dell'immagine del kernel presente fin dalla release 0.01 di Linux. Questa utility si chiama build ed è un semplice programma C che fa quello che fino ad ora abbiamo fatto con il comando cat nel Makefile. Questo piccolo programma semplicemente prende in input il bootsector, il file di setup e il codice di sistema e spara su stdout l'immagine del kernel. Quindi volendo creare con questa utility un file immagine basta scrivere l'istruzione riportata si seguito.
+
+_./tools/build bootsect setup kernel > image_
+
+E' chiaro che una utility di questo tipo è molto più versatile del comando cat perchè consente di effettuare molti controlli ad-hoc e avere numerose opzioni di build. Ad esempio, è possibile controllare che il boot sector sia effettivamente 512 bytes e che gli ultimi bytes siano effettivamente 0xAA55 ed altri controlli di questo tipo. Noi utilizzeremo questa utility anche per scrivere nel boot sector la size del kernel nella variabile syssize in un modo più affidabile rispetto alla regola del Makefile:
+
+```
+    bootsect.o: bootsect.s
+        (echo -n "SYSSIZE = ("; echo -n `ls -gG kernel | cut -c16-24`; \
+        echo "+ 15 ) / 16") > tmp.s
+        cat bootsect.s >> tmp.s
+        mv tmp.s bootsect.s
+        $(AS) -o $@ $<
+```
+
+che si basa sull'output di un comando shell.
+
+Questa utility si preoccuperà anche di aggiungere il padding al codice di setup (cioè quello che noi facevamo con l'istruzione finale .org 2048 in setup.S, che ora andrà rimossa).
+
+Vista la semplicità di quest'utility evitiamo di riportare il codice sorgente, rimandando il lettore direttamente al codice allegato all'articolo. 
+
+**Conclusioni**
+
+In questo articolo abbiamo visto step by step come funziona il processo di boot nativo di Linux. Attualmente esso non è più supportato nella release 2.6 dove si delega ai boot loaders la gestione di questo task. Il motivo per cui è stata fatta questa scelta è che i moderni dispositivi di massa hanno geometrie molto diverse tra loro, per cui diventa dispendioso gestire questo tipo di problematiche all'interno del sistema operativo. Nonostante ciò ritengo questo argomento didatticamente ancora valido, perchè illustra molti concetti utili per chi vuole avvicinarsi al mondo dei sistemi operativi.
+
+**Download source code**
+
+Clicca qui per scaricare il codice.
+
+**Bibliografia**
+
+[1] INTEL CORPORATION - 80386 Programmer's Manual
+
+[2] Articolo sul sistema operativo Prometeus
+Antonio Mazzeo
+http://www.programmazione.it
+
+[3] Understanding Linux Kernel Daniel P. Bovet and Marco Cesati O' Reilly
+
+[4] Ralf Brown's Interrupt list http://www.ctyme.com/rbrown.htm 
