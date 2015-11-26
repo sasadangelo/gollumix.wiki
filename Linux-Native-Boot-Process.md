@@ -1068,16 +1068,12 @@ In questo articolo abbiamo visto step by step come funziona il processo di boot 
 
 **Download source code**
 
-Clicca qui per scaricare il codice.
+Clicca [qui](https://github.com/sasadangelo/gollumix/releases/tag/0.0.17) per scaricare il codice.
 
 **Bibliografia**
 
-[1] INTEL CORPORATION - 80386 Programmer's Manual
+[1] [INTEL CORPORATION - 80386 Programmer's Manual](https://pdos.csail.mit.edu/6.828/2008/readings/i386.pdf)
 
-[2] Articolo sul sistema operativo Prometeus
-Antonio Mazzeo
-http://www.programmazione.it
+[2] Understanding Linux Kernel Daniel P. Bovet and Marco Cesati O' Reilly
 
-[3] Understanding Linux Kernel Daniel P. Bovet and Marco Cesati O' Reilly
-
-[4] Ralf Brown's Interrupt list http://www.ctyme.com/rbrown.htm 
+[3] Ralf Brown's Interrupt list [http://www.ctyme.com/rbrown.htm ](http://www.ctyme.com/rbrown.htm)
