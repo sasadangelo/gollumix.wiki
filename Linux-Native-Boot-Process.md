@@ -463,7 +463,7 @@ Buildiamo il nostro nuovo codice, e avviamo il nostro dischetto di boot. Dovrebb
 Loading system
 Wow I am in setup 
 
-## Boot Process step 7: caricamento del kernel in memoria
+### Boot Process step 7: caricamento del kernel in memoria
 
 Prima di effettuare il jump al codice di setup, il codice di boot provvede a caricare il codice del kernel nella locazione 0x1000:0. La lettura avviene utilizzando sempre il servizio 0x02 dell'interrupt 0x10 che abbiamo già esaminato nello step 4. La lettura avviene una traccia per volta. Visto che il nostro dischetto di boot lavora prevalentemente con floppy da 1.44Mb, avremo che per ogni traccia leggeremo 18 settori (solo per la prima traccia leggeremo 13 settori, visto che il boot sector e i settori di setup sono già stati letti).
 
@@ -478,3 +478,179 @@ _drive=0, testina=1, traccia=1_
 _drive=0, testina=0, traccia=2_  
 _drive=0, testina=1, traccia=2_  
 _......_  
+
+Come abbiamo più volte detto il nostro kernel è una semplice routine C che stampa il messaggio "Hello Kernel". Questo kernel non è altro che un file eseguibile a.out che chiameremo kernel la cui size è definita in bootsect.S attraverso la variabile SYSIZE. Questa variabile deve contenere la size del kernel in CLICKS (16 bytes). In pratica se la size del kernel è x, allora SYSIZE=(x+15)/16.
+
+Visto che read_it è una routine abbastanza complessa, riportiamo in questo articolo solo la versione in pseudo codice, rimandando il lettore ai listati sorgenti allegati all'articolo per i dettagli implementativi.
+
+```
+        head -> testina corrente
+        track -> traccia corrente
+        sread -> settore corrente
+
+        check iniziali
+    rp_read:
+        se tutti i bytes del kernel sono stati letti dal disco, 
+            allora stop;
+        altrimenti vai a ok1_read;
+    ok1_read:
+        es contiene il segmento che conterrà la copia della  
+            traccia corrente;
+        bx contiene l'offset di memoria dove si inizierà a 
+            copiare;
+        se bx non ha superato i limiti dei 64 Kb allora vai a 
+            ok2_read;
+        è stato superato il limite di 64 Kb, per cui meno settori 
+            devono essere letti, per sapere quanti settori si dovrà leggere
+            basta calcolare la distanza tra bx e la fine segmento e dividere
+            per 512.
+    ok2_read:
+        leggi la traccia (o parte di essa) attraverso il servizio 
+            0x02 dell'interrupt 0x13;
+        se la traccia non è stata letta completamente vai a 
+            ok3_read;
+        se per la testina n solo una traccia è stata letta allora 
+            vai a ok4_read;
+        entrambe le tracce sono state lette per la testina n, 
+            quindi head = 1 - n
+    ok4_read:
+        per la testina n entrambe le tracce sono state lette, 
+            quindi
+
+            head = 1 -n
+            track = track+1
+    ok3_read:
+        update sread
+        se non abbiamo superato i limiti di 64 kb allora vai a 
+            rp_read;
+        sono stati superati i limiti di 64 Kb, per cui incrementa 
+            il registro ES e a BX assegna 0.
+        salta a rp_read;
+```
+
+Questa routine deve essere invocata nel main program prima dell'invocazione alla routine kill_motor.
+
+Abbiamo visto come la costante SYSIZE tiene traccia della size del kernel in CLICKS. E' chiaro che in fase di sviluppo la size del kernel varia in continuazione e ad ogni compilazione aggiornare questo valore potrebbe essere dispendioso. Per evitare ciò modifichiamo il Makefile in modo tale che questa venga calcolata a compile time in base alla size del kernel. Ecco la modifica suggerita:
+
+```
+    bootsect.o: bootsect.s
+        (echo -n "SYSSIZE = ("; \
+        echo -n `ls -gG kernel | cut -c16-24`; \
+        echo "+ 15 ) / 16") > tmp.s
+        cat bootsect.s >> tmp.s
+        mv tmp.s bootsect.s
+        $(AS) -o $@ $<
+```
+
+Per avere un minimo di kernel, scriviamo un file main.c e dentro definiamo la routine start_kernel (entry point del kernel) che effettua un loop infinito. 
+
+```
+        void start_kernel(void) {
+            while(1) ;
+        }
+```
+
+Aggiorniamo il Makefile affinchè da questa semplice file C venga creato un file eseguibile (il nostro kernel). 
+
+```
+    all: kernel bootsect setup image
+        ......
+
+    kernel: main.o
+        $(LD) -e stext -Ttext 0x1000 -s --oformat binary head.o \
+            main.o -o $@
+
+    main.o: main.c
+        $(CC) -Wall -O -fstrength-reduce -fomit-frame-pointer \
+            -c $< -o  $@
+
+    image:
+        cat bootsect > image
+        cat setup >> image
+```
+
+Nel processo di build comparirà un messaggio di warning come il seguente: 
+
+```
+    ld: warning: cannot find entry symbol stext; defaulting to 00001000
+```
+
+per ora il lettore non si deve preoccupare di questo messaggio, negli step successivi, quando completeremo l'implementazione del kernel, questo messaggio non apparirà più. 
+
+### Boot Process step 8: spostiamo il kernel all'indirizzo 0x0100:0
+
+A questo punto del processo di boot il kernel viene copiato dall'indirizzo 0x1000:0 a 0x0100:0. A questo punto vi chiederete: ma perchè il kernel non è stato copiato direttamente lì? La risposta è semplice, se avessimo copiato il kernel direttamente all'indirizzo 0x0100:0 avremmo coperto tutte l'area BIOS e, quindi, anche le routine di interrupt, tra cui la 0x13, cosa che non ci avrebbe consentito più la lettura da disco.
+
+La prima cosa da fare in questo step è quello di disabilitare gli interrupt e NMI bootup, per evitare che da questo punto in poi avvenga un qualche tipo di interruzione.
+
+```
+        cli                     # no interrupts
+        movb    $0x80, %al      # disabilita NMI bootup
+        outb    %al, $0x70      # out[0x80] = 0x70
+```
+
+A questo punto inizia la vera e propria fase di copia, dove DS:SI punta all'area sorgente, mentre ES:DI a quella di destinazione. La copia avviene a blocchi di 4Kb. 
+
+```
+    do_move:
+        movw    %ax, %es        # ES:DI = indirizzo destinazione
+        addw    $0x100, %ax
+        cmpw    $0x9000, %ax    # if (AX == 0x9000) jump a end_move
+        jz  end_move
+        movw    %bx, %ds        # DS:SI = indirizzo sorgente
+        addw    $0x100, %bx
+        subw    %di, %di
+        subw    %si, %si
+        movw    $0x800, %cx     # copia 0x800 words (4096 bytes == 4Kb)
+        rep
+        movsw
+        jmp do_move
+
+    end_move:
+        ....
+```
+
+Si osservi che questo codice copia il kernel fino a coprire l'area da 0x1000 a 0x90000 per un totale di 572 Kb che rappresenta anche la size max del nostro kernel. 
+
+### Boot Process step 9: stampiamo un semplice messaggio di setup
+
+Per questo messaggio di setup usiamo il classico servizio 0x0E dell'interrupt 0x10. Stamperemo una stringa finchè non viene trovato il carattere null (0). Questo è il codice da aggiungere al nostro processo di boot. Questo step è opzionale.
+
+```
+        leaw    msg, %si       # DS:SI puntano a msg
+        call    prtstr         # stampa il mesaggio
+        ret
+
+    prtstr:   
+        lodsb                  # carica il carattere da stampare da
+                               # DS:SI in AX
+        andb    %al,%al
+        jz      fin            # stampa finchè AL non è 0
+        call    prnt1          # stampa
+        jmp     prtstr
+
+    fin:
+        ret
+
+    prnt1:
+        pushw   %ax
+        pushw   %cx
+        xorb    %bh,%bh
+        movw    $0x01, %cx
+        movb    $0x0e, %ah
+        int     $0x10
+        popw    %cx
+        popw    %ax
+        ret
+        ....
+
+    msg: .byte 13, 10
+        .ascii "Setting up system"
+        .byte 0x0
+```
+
+### Boot Process step 10: setting up global e interrupt descriptor tables
+
+La prima cosa da fare in questo step è quello di caricare in IDTR e GTDR i base address e le size delle tabelle IDT e GDT.
+
+Il seguente codice mostra come ciò viene fatto nel nostro codice. 
