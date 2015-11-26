@@ -770,7 +770,7 @@ Il reset del coprocessore si effettua semplicemente scrivendo 0 sulle porte di I
 
 ### Boot Process step 13: PIC programming
 
- Il compito del controller PIC 8259 è quello di notificare la CPU di eventi provenienti da dispositivi hardware attraverso delle linee chiamate IRQs. Quando un evento viene notificato al PIC, questi provvederà poi ad avvertire la CPU che attiverà l'opportuna routine di handling. Se durante il processamento di un evento arriva un altro evento, questi viene messo in coda. Nel caso di arrivo di due eventi contemporanei, essi vengono gestiti in base ad una priorità ben precisa. In un PC con processore i386 o superiore, troviamo due controller PIC 8259 collegati in cascata, ognuno che gestisce 8 linee IRQ (IRQ0-IRQ7), chiamati master e slave. Per comodità chiameremo IRQ0-IRQ7 le linee IRQ del controller master e IRQ8-IRQ15 quelle dello slave. La Fig. 8 mostra il collegamento tra i due controller PIC che avviene attraverso le linee IRQ2 e IRQ12.
+Il compito del controller PIC 8259 è quello di notificare la CPU di eventi provenienti da dispositivi hardware attraverso delle linee chiamate IRQs. Quando un evento viene notificato al PIC, questi provvederà poi ad avvertire la CPU che attiverà l'opportuna routine di handling. Se durante il processamento di un evento arriva un altro evento, questi viene messo in coda. Nel caso di arrivo di due eventi contemporanei, essi vengono gestiti in base ad una priorità ben precisa. In un PC con processore i386 o superiore, troviamo due controller PIC 8259 collegati in cascata, ognuno che gestisce 8 linee IRQ (IRQ0-IRQ7), chiamati master e slave. Per comodità chiameremo IRQ0-IRQ7 le linee IRQ del controller master e IRQ8-IRQ15 quelle dello slave. La Fig. 8 mostra il collegamento tra i due controller PIC che avviene attraverso le linee IRQ2 e IRQ12.
 
 La seguente tabella illustra i dispositivi che generalmente sono collegati ai due controller.
 
@@ -807,4 +807,158 @@ Le porte sono la 0x20 e 0x21 per il controller master, e la 0xA0 e 0xA1 per il c
 * Initialization Command Words (ICW);
 * Operation Command Words (OCW).
 
-I comandi sono 7 e vengono spediti uno in coda all'altro seguendo l'ordine numerico. 
+I comandi sono 7 e vengono spediti uno in coda all'altro seguendo l'ordine numerico.
+
+**Comando ICW1 (porta 0x20 o 0xA0)**
+
+```
+Bits 7  6  5  4  3  2  1  0
+              |  |  |  |  |_ 1: comando ICW4 verrà inviato;
+              |  |  |  |____ 1: master; 0: slave;
+              |  |  |_______ 1: dim. vettori interrupt è 8; 0: dim. vettori 
+              |  |              intr. è 4;
+              |  |__________ 1: level triggered (PS/2); 0: edge triggered;
+              |_____________ 1: comando ICW1;
+```
+
+**Comando ICW2 (porta 0x21 o 0xA1)**
+
+```
+Bits 7  6  5  4  3  2  1  0
+     |__|__|__|__|__________ specifica il vettore di  interrupt per ogni
+                             IRQ partendo da IRQ0. Ad esempio, se questo
+                             valore è 0x20, allora IRQ0 -> 0x20,
+                             IRQ1 -> 0x21 e così via.
+```
+
+**Comando ICW3 (porta 0x21 o 0xA1)**
+
+Bits 0-7. Indica a quale IRQ è collegato il canale slave sul canale master e viceversa. Su architetture AT i due controller sono collegati attraverso IRQ2 e IRQ12. 
+
+**Comando ICW4 (porta 0x21 o 0xA1)**
+
+Questo comando viene inviato se e solo se il bit 0 di ICW1 è impostato a 1. 
+
+```
+Bits 7  6  5  4  3  2  1  0
+     |__|__|  |  |__|  |  |_ sempre uguale a 1;
+           |  |     |  |____ questo bit seleziona il metodo con cui si termina
+           |  |     |        un interrupt. Se vale 1, viene impostato in
+           |  |     |        AUTO MODE, ovvero il PIC imposta il relativo
+           |  |     |        bit dopo aver inviato al processore il segnale
+           |  |     |        di interrupt, mentre in NORMAL MODE il 
+           |  |     |        processore deve comunicare attraverso OCW2 la
+           |  |     |        dell'interrupt;
+           |  |     |_______ buffered mode;
+           |  |_____________ 1: Special Fully Nested Mode (SFNM);
+           |                 0: SEQUENTIAL MODE;
+           |________________ sempre uguale a 0;
+```
+
+**Comando OCW1 (porta 0x21 o 0xA1)**
+
+Bits 0-7 Ognuno di questi bit corrisponde allo stato del relativo IRQ. Se il bit è settato, i segnali provenienti 
+dall'IRQ vengono ignorati, altrimenti se sono azzerati vengono elaborati. 
+
+**Comando OCW2 (porta 0x20 o 0xA0)**
+
+```
+Bits 7  6  5  4  3  2  1  0
+     |  |  |  |__|  |__|__|_ determina il livello prioritario;
+     |  |  |     |__________ sempre uguale a 0;
+     |  |  |________________ 1: se si comunica la terminazione di un 
+     |  |                    interrupt;
+     |  |___________________ 0: priorità Rotate one;
+     |                       1: priorità è data dai bits 0-2;
+     |______________________ 1: viene impostata la priorità in base al bit 
+                             6, altrimenti non viene modificata;
+```
+
+**Comando OCW3 (porta 0x20 o 0xA0)**
+
+Comando inviato al PIC per leggere lo stato dell'ISR, dell'IRR e della MHI (Mask Hardware Interrupt). 
+
+```
+Bits 7  6  5  4  3  2  1  0
+     |  |  |  |  |  |  |  |_ impostato secondo necessità (vedi bit 1);
+     |  |  |  |  |  |  |____ 1: bit 0 specifica quale registro leggere (0 ISR, 
+     |  |  |  |  |  |        1 IRR);
+     |  |  |  |  |  |_ _____ 1: PIC in modalità POLLING;
+     |  |  |  |  |__________ sempre uguale a 1;
+     |  |  |  |_____________ sempre uguale a 0;
+     |  |  |________________ impostato secondo necessità (vedi bit 6);
+     |  |___________________ 1: bit 5 controlla la modalità della maschera;
+     |                       (1 ON, 0 OFF) e tutte le richieste vengono 
+     |                       elaborate secondo privilegi;
+     |______________________ non usato
+```
+
+Dopo questa breve panoramica siamo pronti ad esaminare come i due controller PIC vengono programmati nel nostro piccolo progetto. Innanzittutto inviamo il comando ICW1 ad entrambi i controller.
+
+```
+        movb    $0x11, %al      # Comando ICW1 (out[0x20] = 0x11, Master)
+        outb    %al, $0x20
+        call    delay  
+        outb    %al, $0xa0      # Comando ICW1. (out[0xA0] = 0x11, Slave)
+        call    delay
+```
+
+Questo comando ci dice che ICW4 verrà inviato e che la size di un elemento in un vettore di interrupt è 4 bytes. Viene poi inviato il comando ICW2 con i quali specifichiamo i vettori di interrupt associati a ciascun IRQ. Nel nostro caso IRQ0 -> 20h, IRQ1 -> 21h, ..., IRQ8 -> 28h e così via.
+
+```
+        movb    $0x20, %al      # Comando ICW2. (out[0x21] = 0x20, Master)
+        outb    %al, $0x21
+        call    delay
+        movb    $0x28, %al      # Comando ICW2. (out[0xA1] = 0x28, Slave)
+        outb    %al, $0xa1
+        call    delay
+```
+
+Con il comando ICW3 specifichiamo su quale IRQ del Master è collegato il controller Slave e viceversa. Con il codice seguente specifichiamo che il controller Slave è collegato su IRQ2 del Master, mentre quest'ultimo è collegato su IRQ4 (IRQ12) dello Slave.
+
+```
+        movb    $0x04, %al
+        outb    %al, $0x21
+        call    delay
+        movb    $0x02, %al
+        outb    %al, $0xa1
+        call    delay
+```
+
+Il comando ICW4 specifica che l'End Of Interrupt (EOI) verrà gestito dalla CPU attraverso il comando OCW2.
+
+```
+        movb    $0x01, %al
+        outb    %al, $0x21
+        call    delay
+        outb    %al, $0xa1
+        call    delay
+```
+
+Infine con il comando OCW1 mascheriamo tutti gli interrupts sul controller slave, mentre sul Master li mascheriamo tutti eccetto IRQ2, dove è collegato lo Slave.
+
+```
+        movb    $0xff, %al
+        outb    %al, $0xa1
+        call    delay
+        movb    $0xfb, %al
+        outb    %al, $0x21
+```
+
+### Boot Process step 14: switch alla modalità protetta
+
+A questo punto siamo pronti per passare alla modalità protetta. Per fare ciò basta settare a 1 il bit 0 (PE) della Machine Status Word (MSW) che è parte del registro CR0.
+
+Qui di seguito riportiamo il codice utilizzato per effettuare lo swicth alla modalità protetta.
+
+```
+        movw    $0x0001, %ax
+        lmsw    %ax
+        call    delay
+```
+
+### Boot Process step 15: jump al codice kernel
+
+Come prima cosa in questo step, scriviamo il codice del kernel con il suo header, per poi ritornare al codice di setup (setup.S) ed effettuare il jump ad esso.
+
+Come già detto all'inizio di questo articolo, il nostro kernel stampa il messaggio "Hello Kernel". Sappiamo che i servizi BIOS non sono più disponibili, per cui per scrivere il messaggio dovremo scrivere direttamente nell'area di memoria su cui è mappato il video. Questa area di memoria inizia all'indirizzo lineare 0xB8000. Il codice seguente nel file main.c stamperà il suddetto messaggio in rosso. 
