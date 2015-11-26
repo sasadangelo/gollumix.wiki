@@ -430,5 +430,51 @@ Questo è il codice di setup.S.
 
     .org 2048             # size 4 settori
 ```
+ Nel file bootsect.S, invece, aggiungiamo subito dopo lo stop del floppy motor un jump all'indirizzo di inizio del setup code (0x9000:0x0200).
 
+_ljmp $INITSEG, $0_
 
+E' necessario, a questo punto, modificare il Makefile in modo tale che venga buildato anche setup.S e che il relativo object file venga concatenato al boot sector nel file immagine.
+
+```
+    all: bootsect setup image
+        .....
+
+    setup: setup.o
+        $(LD) -Ttext 0x0 -s --oformat binary -o $@ $<
+
+    setup.o: setup.s
+        $(AS) -o $@ $<
+
+    setup.s: setup.S
+        $(CPP) -traditional $< -o $@ 
+```
+
+La regola per creare il file immagine, invece, è la seguente. 
+
+```
+   image: bootsect setup
+        cat bootsect > image
+        cat setup >> image
+```
+
+Buildiamo il nostro nuovo codice, e avviamo il nostro dischetto di boot. Dovrebbero comparire i seguenti messaggi.
+
+Loading system
+Wow I am in setup 
+
+## Boot Process step 7: caricamento del kernel in memoria
+
+Prima di effettuare il jump al codice di setup, il codice di boot provvede a caricare il codice del kernel nella locazione 0x1000:0. La lettura avviene utilizzando sempre il servizio 0x02 dell'interrupt 0x10 che abbiamo già esaminato nello step 4. La lettura avviene una traccia per volta. Visto che il nostro dischetto di boot lavora prevalentemente con floppy da 1.44Mb, avremo che per ogni traccia leggeremo 18 settori (solo per la prima traccia leggeremo 13 settori, visto che il boot sector e i settori di setup sono già stati letti).
+
+E' importante ricordare, inoltre, che la lettura delle tracce avviene in questo modo.
+
+Per il drive 0, vengono lette prima le tracce 0 per entrambe le testine, poi la traccia 1 per entrambe le testine e così via, questo ovviamente serve a ridurre al minimo il movimento delle parti meccaniche. Per i floppy 1.44Mb abbiamo 2 traccie per testina, per cui la lettura delle tracce avviene nel seguente ordine:
+
+_drive=0, testina=0, traccia=0
+drive=0, testina=1, traccia=0
+drive=0, testina=0, traccia=1
+drive=0, testina=1, traccia=1
+drive=0, testina=0, traccia=2
+drive=0, testina=1, traccia=2
+...... _
